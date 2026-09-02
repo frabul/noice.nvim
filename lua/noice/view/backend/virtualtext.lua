@@ -6,11 +6,30 @@ local View = require("noice.view")
 ---@class VirtualText: NoiceView
 ---@field extmark? number
 ---@field buf? number
+---@field _delay_timer? uv_timer_t
 ---@diagnostic disable-next-line: undefined-field
 local VirtualText = View:extend("VirtualTextView")
 
+function VirtualText:init(opts)
+  VirtualText.super.init(self, opts)
+  self._delay_timer = nil
+end
+
 function VirtualText:show()
   self:hide()
+
+  local delay = self._opts.delay or 0
+  if delay > 0 then
+    self._delay_timer = vim.defer_fn(function()
+      self:_show_now()
+      self._delay_timer = nil
+    end, delay)
+  else
+    self:_show_now()
+  end
+end
+
+function VirtualText:_show_now()
   self.buf = vim.api.nvim_get_current_buf()
 
   ---@type number, number
@@ -27,7 +46,11 @@ function VirtualText:show()
 end
 
 function VirtualText:hide()
-  if self.extmark and vim.api.nvim_buf_is_valid(self.buf) then
+  if self._delay_timer then
+    self._delay_timer:close()
+    self._delay_timer = nil
+  end
+  if self.extmark and self.buf and vim.api.nvim_buf_is_valid(self.buf) then
     vim.api.nvim_buf_del_extmark(self.buf, Config.ns, self.extmark)
   end
 end

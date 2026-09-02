@@ -62,6 +62,7 @@ M.defaults = {
     backend = "virtualtext",
     format = { "{message}" },
     hl_group = "NoiceVirtualText",
+    delay = 250,
   },
   notify = {
     backend = { "snacks", "notify" },
