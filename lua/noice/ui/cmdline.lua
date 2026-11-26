@@ -213,13 +213,15 @@ function M.on_show(event, content, pos, firstc, prompt, indent, level)
     -- lualine), painting one cell with the cursor highlight.
     Hacks.hide_cursor()
     _confirm_gen = _confirm_gen + 1
-    local my_gen = _confirm_gen
-    M._on_hide = function()
+    local on_hide = function()
       _confirm_gen = _confirm_gen + 1
       local current_gen = _confirm_gen
       vim.schedule(function()
         if current_gen == _confirm_gen then
           -- Real dismissal: remove popup AND restore the cursor.
+          -- The gen check guarantees this is the latest confirm handler,
+          -- so disarming unconditionally here is safe.
+          M._on_hide = nil
           Manager.remove(message)
           if _active_confirm == message then
             _active_confirm = nil
@@ -228,6 +230,10 @@ function M.on_show(event, content, pos, firstc, prompt, indent, level)
         end
       end)
     end
+    -- Keep re-armed across retries: `on_hide` must not disarm it, otherwise
+    -- a retried prompt (invalid key) leaves the next, real cmdline_hide with
+    -- no handler: popup stranded and guicursor stuck at NoiceHiddenCursor.
+    M._on_hide = on_hide
     return
   end
 
@@ -256,8 +262,9 @@ end
 
 function M.on_hide(_, level)
   if M._on_hide then
+    -- Not disarmed here: the gen counter cancels stale removals on retries,
+    -- and the deferred block above disarms once the popup is really gone.
     M._on_hide()
-    M._on_hide = nil
   end
   if M.cmdlines[level] then
     M.cmdlines[level] = nil
